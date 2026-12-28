@@ -12,6 +12,7 @@
   --muted: #56627a;
   --accent: #209d5c;
   --trevo: #d48a00;
+  --trevo-ink: #1d2433;
   --border: #e0e2e8;
   --err: #c0392b;
 }
@@ -126,17 +127,32 @@ button:hover { filter: brightness(.94); }
   font-size: .9rem;
 }
 .game {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 8px 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
-.label { width: 70px; color: var(--muted); font-weight: 600; }
+.game-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+}
+.game-group { display: grid; gap: 6px; }
+.game-group-label {
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.game-balls { display: flex; flex-wrap: wrap; gap: 6px; }
 .ball {
   display: flex;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   align-items: center;
   justify-content: center;
   background: var(--accent);
@@ -144,8 +160,7 @@ button:hover { filter: brightness(.94); }
   border-radius: 50%;
   font-weight: 700;
 }
-.trevo { background: var(--trevo); }
-.sep { margin: 0 4px; color: var(--muted); font-weight: 700; }
+.trevo { background: var(--trevo); color: var(--trevo-ink); }
 .muted { color: var(--muted); font-size: .9rem; line-height: 1.5; }
 .ok { color: var(--accent); font-size: .9rem; }
 .erro { color: var(--err); font-size: .9rem; }
@@ -166,6 +181,7 @@ button:hover { filter: brightness(.94); }
   border-bottom: 1px solid var(--border);
 }
 .lista span { min-width: 0; overflow-wrap: anywhere; }
+#resultado { display: grid; gap: 10px; margin-top: 8px; }
 .wrap > p:last-child { margin: 0; }
 .hidden { display: none; }
 @media (max-width: 1200px) {
@@ -448,11 +464,13 @@ function gerar() {
   jogosAtuais = jogos;
 
   $('resultado').innerHTML = jogos.map((j, i) =>
-    `<div class="game"><span class="label">Jogo ${i + 1}</span>` +
-    j.dezenas.map(n => `<span class="ball">${pad(n)}</span>`).join('') +
-    `<span class="sep">+</span>` +
+    `<article class="game"><h3 class="game-title">Jogo ${i + 1}</h3>` +
+    `<div class="game-group"><span class="game-group-label">Trevos</span><div class="game-balls">` +
     j.trevos.map(t => `<span class="ball trevo">${pad(t)}</span>`).join('') +
-    `</div>`
+    `</div></div>` +
+    `<div class="game-group"><span class="game-group-label">Dezenas</span><div class="game-balls">` +
+    j.dezenas.map(n => `<span class="ball">${pad(n)}</span>`).join('') +
+    `</div></div></article>`
   ).join('');
   $('aviso').textContent = '';
 }
