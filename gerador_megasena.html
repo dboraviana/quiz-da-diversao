@@ -165,6 +165,13 @@ button:hover { filter: brightness(.94); }
   color: var(--text);
   font-size: 1rem;
 }
+.last-result .game-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+.last-result { margin-bottom: 18px; }
 .game-group { display: grid; gap: 6px; }
 .game-group-label {
   color: var(--muted);
@@ -232,7 +239,17 @@ button:hover { filter: brightness(.94); }
   <main class="screen" id="paginaPrincipal">
   <section class="card">
     <h2>1. Histórico</h2>
-    <p class="muted"><strong>Último concurso:</strong> <span id="ultimo"></span></p>
+    <article class="game last-result">
+      <h3 class="game-title"><span id="ultimoConcurso"></span><span class="muted" id="ultimaData"></span></h3>
+      <div class="game-group">
+        <span class="game-group-label">Trevos</span>
+        <div class="game-balls" id="ultimoTrevos"></div>
+      </div>
+      <div class="game-group">
+        <span class="game-group-label">Dezenas</span>
+        <div class="game-balls" id="ultimoDezenas"></div>
+      </div>
+    </article>
     <p class="muted"><strong>Dezenas mais sorteadas:</strong></p>
     <div class="chips" id="topFreq"></div>
     <p class="muted" style="margin-top:12px"><strong>Dezenas há mais tempo sem sair:</strong></p>
@@ -349,7 +366,10 @@ function atualizarEstatisticas() {
   montarHistorico();
   const ult = concursos[0];
   $('infoHist').textContent = `${concursos.length} concursos no histórico (${BASE.length} originais + ${extras.length} adicionados).`;
-  $('ultimo').textContent = `Concurso ${ult.concurso} (${formatarData(ult.data)}): ${ult.dezenas.map(pad).join(' ')} | trevos ${ult.trevos.map(pad).join(' ')}`;
+  $('ultimoConcurso').textContent = `Concurso ${ult.concurso}`;
+  $('ultimaData').textContent = `(${formatarData(ult.data)})`;
+  $('ultimoTrevos').innerHTML = ult.trevos.map(t => `<span class="ball trevo">${pad(t)}</span>`).join('');
+  $('ultimoDezenas').innerHTML = ult.dezenas.map(n => `<span class="ball">${pad(n)}</span>`).join('');
 
   const dezenas = [...Array(DEZENAS_MAX)].map((_, i) => i + 1);
   const topF = [...dezenas].sort((a, b) => freqD[b] - freqD[a] || a - b).slice(0, 10);
