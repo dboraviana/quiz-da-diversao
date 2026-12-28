@@ -37,26 +37,51 @@ body {
   font-family: system-ui, -apple-system, sans-serif;
 }
 .wrap {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 18px;
   max-width: 1320px;
   margin: 0 auto;
 }
-.wrap > h1,
-.wrap > #infoHist,
-.wrap > p:last-child { grid-column: 1 / -1; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin: 12px 0 20px;
+}
 h1 {
-  margin: 12px 0 0;
+  margin: 0;
   color: var(--text);
   font-size: clamp(2rem, 4vw, 3.25rem);
   line-height: 1.15;
-  text-align: center;
 }
-.wrap > #infoHist {
-  margin: -10px 0 8px;
-  text-align: center;
+.page-header .muted { margin: 6px 0 0; }
+.page-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.page-link.sec {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.screen {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
+}
+#paginaCadastro {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 780px;
+  margin: 0 auto;
 }
 h2 {
   margin: 0 0 16px;
@@ -182,14 +207,12 @@ button:hover { filter: brightness(.94); }
 }
 .lista span { min-width: 0; overflow-wrap: anywhere; }
 #resultado { display: grid; gap: 10px; margin-top: 8px; }
-.wrap > p:last-child { margin: 0; }
+.disclaimer { grid-column: 1 / -1; margin: 0; }
 .hidden { display: none; }
-@media (max-width: 1200px) {
-  .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 620px) {
   body { padding: 20px 14px; }
-  .wrap { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .page-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .screen { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   h1 { font-size: 2rem; }
   .card { padding: 20px; }
 }
@@ -197,10 +220,17 @@ button:hover { filter: brightness(.94); }
 </head>
 <body>
 <div class="wrap">
-  <h1>Gerador de Jogos Milionária</h1>
-  <p class="muted" id="infoHist"></p>
+  <header class="page-header">
+    <div>
+      <h1 id="pageTitle">Gerador de Jogos Milionária</h1>
+      <p class="muted" id="infoHist"></p>
+    </div>
+    <a class="page-link" id="btnCadastro" href="?pagina=cadastro">Cadastrar resultado</a>
+    <a class="page-link sec hidden" id="btnVoltar" href="gerador_megasena.html">Voltar aos jogos</a>
+  </header>
 
-  <div class="card">
+  <main class="screen" id="paginaPrincipal">
+  <section class="card">
     <h2>1. Histórico</h2>
     <p class="muted"><strong>Último concurso:</strong> <span id="ultimo"></span></p>
     <p class="muted"><strong>Dezenas mais sorteadas:</strong></p>
@@ -209,10 +239,37 @@ button:hover { filter: brightness(.94); }
     <div class="chips" id="topAtraso"></div>
     <p class="muted" style="margin-top:12px"><strong>Trevos mais sorteados:</strong></p>
     <div class="chips" id="trevosFreq"></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>2. Adicionar resultado</h2>
+  <section class="card">
+    <h2>2. Gerar jogos</h2>
+    <div class="row">
+      <label class="campo">Estratégia
+        <select id="estrategia">
+          <option value="aleatorio">Aleatória pura</option>
+          <option value="frequencia">Ponderada por frequência</option>
+          <option value="atraso">Ponderada por atraso</option>
+          <option value="misto">Mista (frequência + atraso)</option>
+        </select>
+      </label>
+      <label class="campo">Quantidade
+        <input type="number" id="qtd" min="1" max="10" value="3" style="width:80px">
+      </label>
+    </div>
+    <div class="row">
+      <button id="btnGerar">Gerar jogos</button>
+      <button class="sec" id="btnCopiar">Copiar</button>
+    </div>
+    <div id="resultado"></div>
+    <p class="muted" id="aviso"></p>
+  </section>
+
+  <p class="muted disclaimer">Aviso: cada sorteio da Milionária é independente. Nenhuma estratégia aumenta a chance de acerto; as opções baseadas em histórico apenas variam os jogos. Jogue com responsabilidade.</p>
+  </main>
+
+  <main class="screen hidden" id="paginaCadastro">
+  <section class="card">
+    <h2>Novo resultado</h2>
     <p class="muted">Preencha apenas quando sair um novo concurso. Ele fica salvo neste navegador.</p>
     <div class="row">
       <label class="campo">Concurso
@@ -237,40 +294,16 @@ button:hover { filter: brightness(.94); }
       <span id="msgAdicionar"></span>
     </div>
     <div id="listaExtras" class="lista"></div>
-  </div>
+  </section>
 
-  <div class="card">
-    <h2>3. Gerar jogos</h2>
-    <div class="row">
-      <label class="campo">Estratégia
-        <select id="estrategia">
-          <option value="aleatorio">Aleatória pura</option>
-          <option value="frequencia">Ponderada por frequência</option>
-          <option value="atraso">Ponderada por atraso</option>
-          <option value="misto">Mista (frequência + atraso)</option>
-        </select>
-      </label>
-      <label class="campo">Quantidade
-        <input type="number" id="qtd" min="1" max="10" value="3" style="width:80px">
-      </label>
-    </div>
-    <div class="row">
-      <button id="btnGerar">Gerar jogos</button>
-      <button class="sec" id="btnCopiar">Copiar</button>
-    </div>
-    <div id="resultado"></div>
-    <p class="muted" id="aviso"></p>
-  </div>
-
-  <div class="card">
-    <h2>4. Salvar histórico</h2>
+  <section class="card">
+    <h2>Arquivo do histórico</h2>
     <p class="muted">Os concursos adicionados ficam guardados neste navegador. Para ter um arquivo com o histórico completo, baixe o JSON atualizado e substitua o anterior quando quiser.</p>
     <div class="row">
       <button class="sec" id="btnExportar">Baixar milionaria_resultados.json</button>
     </div>
-  </div>
-
-  <p class="muted">Aviso: cada sorteio da Milionária é independente. Nenhuma estratégia aumenta a chance de acerto; as opções baseadas em histórico apenas variam os jogos. Jogue com responsabilidade.</p>
+  </section>
+  </main>
 </div>
 
 <script>
@@ -483,9 +516,18 @@ $('btnCopiar').addEventListener('click', () => {
   if (navigator.clipboard) navigator.clipboard.writeText(texto).then(() => $('aviso').textContent = 'Jogos copiados!');
 });
 
+const paginaCadastro = new URLSearchParams(window.location.search).get('pagina') === 'cadastro';
+document.title = paginaCadastro ? 'Cadastrar resultado | Gerador de Jogos Milionária' : 'Gerador de Jogos Milionária';
+$('pageTitle').textContent = paginaCadastro ? 'Cadastrar resultado' : 'Gerador de Jogos Milionária';
+$('infoHist').classList.toggle('hidden', paginaCadastro);
+$('btnCadastro').classList.toggle('hidden', paginaCadastro);
+$('btnVoltar').classList.toggle('hidden', !paginaCadastro);
+$('paginaPrincipal').classList.toggle('hidden', paginaCadastro);
+$('paginaCadastro').classList.toggle('hidden', !paginaCadastro);
+
 carregarExtras();
 atualizarEstatisticas();
-gerar();
+if (!paginaCadastro) gerar();
 </script>
 </body>
 </html>
