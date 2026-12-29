@@ -83,6 +83,46 @@ h1 {
   max-width: 780px;
   margin: 0 auto;
 }
+#paginaTendencias {
+  grid-template-columns: minmax(0, 1fr);
+}
+.trend-link { width: 100%; }
+.chart-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 28px;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 10px;
+}
+.chart-label {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.chart-track {
+  height: 16px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+}
+.chart-bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.chart-bar.atraso { background: var(--muted); }
+.chart-bar.trevo { background: var(--trevo); }
+.chart-value {
+  color: var(--muted);
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 h2 {
   margin: 0 0 16px;
   color: var(--accent);
@@ -261,12 +301,7 @@ button:hover { filter: brightness(.94); }
         <div class="game-balls" id="ultimoDezenas"></div>
       </div>
     </article>
-    <p class="muted"><strong>Dezenas mais sorteadas:</strong></p>
-    <div class="chips" id="topFreq"></div>
-    <p class="muted" style="margin-top:12px"><strong>Dezenas há mais tempo sem sair:</strong></p>
-    <div class="chips" id="topAtraso"></div>
-    <p class="muted" style="margin-top:12px"><strong>Trevos mais sorteados:</strong></p>
-    <div class="chips" id="trevosFreq"></div>
+    <a class="page-link trend-link" href="?pagina=tendencias">Tendência de sorteio</a>
   </section>
 
   <section class="card">
@@ -293,6 +328,17 @@ button:hover { filter: brightness(.94); }
   </section>
 
   <p class="muted disclaimer">Aviso: cada sorteio da Milionária é independente. Nenhuma estratégia aumenta a chance de acerto; as opções baseadas em histórico apenas variam os jogos. Jogue com responsabilidade.</p>
+  </main>
+
+  <main class="screen hidden" id="paginaTendencias">
+  <section class="card">
+    <h2>Dezenas mais sorteadas</h2>
+    <div class="chart-list" id="graficoFrequencia" role="list" aria-label="Frequência das dezenas"></div>
+    <h2>Dezenas há mais tempo sem sair</h2>
+    <div class="chart-list" id="graficoAtraso" role="list" aria-label="Dezenas há mais sorteios sem sair"></div>
+    <h2>Trevos mais sorteados</h2>
+    <div class="chart-list" id="graficoTrevos" role="list" aria-label="Frequência dos trevos"></div>
+  </section>
   </main>
 
   <main class="screen hidden" id="paginaCadastro">
@@ -399,6 +445,17 @@ function formatarData(iso) {
   return hora ? `${data} ${hora}:${minuto}:${segundo || '00'}` : data;
 }
 
+function renderizarGrafico(id, dados, classeBarra) {
+  const maiorValor = Math.max(1, ...dados.map(item => item.valor));
+  $(id).innerHTML = dados.map(item =>
+    `<div class="chart-row" role="listitem">` +
+    `<span class="chart-label">${pad(item.numero)}</span>` +
+    `<span class="chart-track" aria-hidden="true"><span class="chart-bar ${classeBarra}" style="width:${item.valor / maiorValor * 100}%"></span></span>` +
+    `<span class="chart-value">${item.rotulo}</span>` +
+    `</div>`
+  ).join('');
+}
+
 function atualizarEstatisticas() {
   montarHistorico();
   const ult = concursos[0];
@@ -411,12 +468,17 @@ function atualizarEstatisticas() {
   const dezenas = [...Array(DEZENAS_MAX)].map((_, i) => i + 1);
   const topF = [...dezenas].sort((a, b) => freqD[b] - freqD[a] || a - b).slice(0, 10);
   const topA = [...dezenas].sort((a, b) => delayD[b] - delayD[a] || a - b).slice(0, 10);
-  $('topFreq').innerHTML = topF.map(n => `<span class="chip">${pad(n)} (${freqD[n]}x)</span>`).join('');
-  $('topAtraso').innerHTML = topA.map(n => `<span class="chip">${pad(n)} (${delayD[n]} concursos)</span>`).join('');
+  renderizarGrafico('graficoFrequencia', topF.map(n => ({
+    numero: n, valor: freqD[n], rotulo: `${freqD[n]}x`
+  })), 'frequencia');
+  renderizarGrafico('graficoAtraso', topA.map(n => ({
+    numero: n, valor: delayD[n], rotulo: `${delayD[n]} sorteios`
+  })), 'atraso');
 
   const trevos = [...Array(TREVOS_MAX)].map((_, i) => i + 1);
-  $('trevosFreq').innerHTML = [...trevos].sort((a, b) => freqT[b] - freqT[a] || a - b)
-    .map(t => `<span class="chip">${pad(t)} (${freqT[t]}x)</span>`).join('');
+  renderizarGrafico('graficoTrevos', [...trevos].sort((a, b) => freqT[b] - freqT[a] || a - b).map(t => ({
+    numero: t, valor: freqT[t], rotulo: `${freqT[t]}x`
+  })), 'trevo');
 
   renderizarExtras();
   $('novoConcurso').value = ult.concurso + 1;
@@ -588,18 +650,23 @@ $('btnCopiar').addEventListener('click', () => {
   if (navigator.clipboard) navigator.clipboard.writeText(texto).then(() => $('aviso').textContent = 'Jogos copiados!');
 });
 
-const paginaCadastro = new URLSearchParams(window.location.search).get('pagina') === 'cadastro';
-document.title = paginaCadastro ? 'Cadastrar resultado | Gerador de Jogos Milionária' : 'Gerador de Jogos Milionária';
-$('pageTitle').textContent = paginaCadastro ? 'Cadastrar resultado' : 'Gerador de Jogos Milionária';
-$('infoHist').classList.toggle('hidden', paginaCadastro);
-$('btnCadastro').classList.toggle('hidden', paginaCadastro);
-$('btnVoltar').classList.toggle('hidden', !paginaCadastro);
-$('paginaPrincipal').classList.toggle('hidden', paginaCadastro);
+const pagina = new URLSearchParams(window.location.search).get('pagina');
+const paginaCadastro = pagina === 'cadastro';
+const paginaTendencias = pagina === 'tendencias';
+const paginaPrincipal = !paginaCadastro && !paginaTendencias;
+const tituloPagina = paginaCadastro ? 'Cadastrar resultado' : paginaTendencias ? 'Tendência de sorteio' : 'Gerador de Jogos Milionária';
+document.title = paginaPrincipal ? tituloPagina : `${tituloPagina} | Gerador de Jogos Milionária`;
+$('pageTitle').textContent = tituloPagina;
+$('infoHist').classList.toggle('hidden', !paginaPrincipal);
+$('btnCadastro').classList.toggle('hidden', !paginaPrincipal);
+$('btnVoltar').classList.toggle('hidden', paginaPrincipal);
+$('paginaPrincipal').classList.toggle('hidden', !paginaPrincipal);
 $('paginaCadastro').classList.toggle('hidden', !paginaCadastro);
+$('paginaTendencias').classList.toggle('hidden', !paginaTendencias);
 
 carregarExtras();
 atualizarEstatisticas();
-if (!paginaCadastro) gerar();
+if (paginaPrincipal) gerar();
 </script>
 </body>
 </html>
