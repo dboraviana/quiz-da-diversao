@@ -159,6 +159,16 @@ button:hover { filter: brightness(.94); }
   margin: 10px 0;
 }
 .campo { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: .9rem; }
+.ajuste-pesos {
+  margin: 8px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ajuste-pesos summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.ajuste-pesos .campo { min-width: 140px; flex: 1; }
+.ajuste-pesos input[type="range"] { width: 100%; padding: 0; }
+.ajuste-pesos output { font-variant-numeric: tabular-nums; }
 .game {
   display: grid;
   gap: 12px;
@@ -215,7 +225,7 @@ button:hover { filter: brightness(.94); }
       <p class="muted" id="infoHist"></p>
     </div>
     <a class="page-link sec hidden" id="btnVoltar" href="gerador_mega_sena.html">Voltar ao gerador</a>
-    <a class="page-link sec" id="btnSeletor" href="gerador_megasena.html">Voltar aos jogos</a>
+    <a class="page-link sec" id="btnSeletor" href="gerador_megasena.html">Voltar ao gerador</a>
   </header>
 
   <main class="screen" id="paginaPrincipal">
@@ -237,16 +247,38 @@ button:hover { filter: brightness(.94); }
     <div class="row" id="controlesGeracao">
       <label class="campo">Estratégia
         <select id="estrategia">
-          <option value="aleatorio">Aleatória pura</option>
-          <option value="frequencia" selected>Ponderada por frequência</option>
+          <option value="aleatorio">Sem ponderação histórica</option>
+          <option value="frequencia">Ponderada por frequência histórica</option>
           <option value="atraso">Ponderada por atraso</option>
-          <option value="misto">Mista (frequência + atraso)</option>
+          <option value="misto" selected>Mista (pesos ajustáveis)</option>
         </select>
       </label>
       <label class="campo">Quantidade
         <input type="number" id="qtd" inputmode="numeric" min="1" max="10" step="1" value="3">
       </label>
     </div>
+    <details class="ajuste-pesos" id="ajustePesos">
+      <summary>Ajustar pesos estatísticos</summary>
+      <p class="muted">Os valores são relativos entre si e não eliminam nenhuma dezena. São usados na estratégia Mista.</p>
+      <div class="row">
+        <label class="campo">Histórico total
+          <input type="range" min="0" max="100" value="35" data-peso="historico">
+          <output data-valor-peso="historico">35%</output>
+        </label>
+        <label class="campo">Frequência recente (10, 20 e 50)
+          <input type="range" min="0" max="100" value="35" data-peso="recente">
+          <output data-valor-peso="recente">35%</output>
+        </label>
+        <label class="campo">Atraso
+          <input type="range" min="0" max="100" value="15" data-peso="atraso">
+          <output data-valor-peso="atraso">15%</output>
+        </label>
+        <label class="campo">Pares recorrentes
+          <input type="range" min="0" max="100" value="15" data-peso="pares">
+          <output data-valor-peso="pares">15%</output>
+        </label>
+      </div>
+    </details>
     <div class="row">
       <button id="btnGerar">Gerar jogos</button>
       <button class="sec" id="btnCopiar">Copiar</button>
@@ -255,7 +287,7 @@ button:hover { filter: brightness(.94); }
     <p class="muted" id="aviso" role="status" aria-live="polite"></p>
   </section>
 
-  <p class="muted disclaimer">A base de consulta contém <span id="totalConcursos"></span> sorteios, do concurso 1 ao <span id="ultimoNumeroBase"></span>. Os sorteios são independentes; as estratégias apenas variam os jogos. Jogue com responsabilidade.</p>
+  <p class="muted disclaimer">A base de consulta contém <span id="totalConcursos"></span> sorteios, do concurso 1 ao <span id="ultimoNumeroBase"></span>. Os sorteios são independentes; estatísticas apenas orientam a diversidade dos jogos e não preveem resultados nem aumentam a chance matemática. Jogue com responsabilidade.</p>
   </main>
 
   <main class="screen hidden" id="paginaTendencias">
@@ -268,6 +300,7 @@ button:hover { filter: brightness(.94); }
   </main>
 </div>
 <script src="megasena_resultados.js"></script>
+<script src="loteria_estatisticas.js"></script>
 <script>
 const DEZENAS_MAX = 60;
 const pad = numero => String(numero).padStart(2, '0');
@@ -277,20 +310,21 @@ if (!Array.isArray(BASE) || !BASE.length) throw new Error('A base de resultados 
 let concursos = [];
 let freqD;
 let delayD;
+let estatisticasD;
 let jogosAtuais = [];
 
 function $(id) { return document.getElementById(id); }
 
 function montarHistorico() {
-  concursos = [...BASE].sort((a, b) => b.concurso - a.concurso);
-  freqD = new Array(DEZENAS_MAX + 1).fill(0);
-  delayD = new Array(DEZENAS_MAX + 1).fill(concursos.length);
-  concursos.forEach((concurso, indice) => {
-    concurso.dezenas.forEach(numero => {
-      freqD[numero]++;
-      if (delayD[numero] === concursos.length) delayD[numero] = indice;
-    });
-  });
+  concursos = [...BASE]
+    .filter(concurso => !LoteriaEstatisticas.dataFutura(concurso.data))
+    .sort((a, b) => b.concurso - a.concurso);
+  estatisticasD = LoteriaEstatisticas.analisar(
+    concursos.map(concurso => concurso.dezenas),
+    DEZENAS_MAX
+  );
+  freqD = estatisticasD.frequencia;
+  delayD = estatisticasD.atraso;
 }
 
 function formatarData(iso) {
@@ -339,35 +373,23 @@ function renderizarResultado(jogos) {
   ).join('');
 }
 
-function pesos(estrategia) {
-  const pesosDezenas = new Array(DEZENAS_MAX + 1).fill(1);
-  if (estrategia === 'aleatorio') return pesosDezenas;
-  const somaFrequencia = freqD.reduce((total, valor) => total + valor, 0) || 1;
-  const somaAtraso = delayD.reduce((total, valor) => total + valor, 0) || 1;
-  for (let numero = 1; numero <= DEZENAS_MAX; numero++) {
-    if (estrategia === 'frequencia') pesosDezenas[numero] = freqD[numero] + 1;
-    else if (estrategia === 'atraso') pesosDezenas[numero] = delayD[numero] + 1;
-    else pesosDezenas[numero] =
-      (freqD[numero] + 1) / (somaFrequencia + DEZENAS_MAX) +
-      (delayD[numero] + 1) / (somaAtraso + DEZENAS_MAX);
+function obterPesos(estrategia) {
+  const pesosAjustaveis = Object.fromEntries(
+    [...document.querySelectorAll('[data-peso]')].map(input => [
+      input.dataset.peso,
+      Number(input.value)
+    ])
+  );
+  if (estrategia === 'aleatorio') {
+    return { historico: 0, recente: 0, atraso: 0, pares: 0 };
   }
-  return pesosDezenas;
-}
-
-function sortear(pesosDezenas, quantidade) {
-  const disponiveis = Array.from({ length: DEZENAS_MAX }, (_, indice) => indice + 1);
-  const escolhidas = [];
-  while (escolhidas.length < quantidade) {
-    const pesoTotal = disponiveis.reduce((total, numero) => total + pesosDezenas[numero], 0);
-    let sorteio = Math.random() * pesoTotal;
-    let indice = 0;
-    for (; indice < disponiveis.length - 1; indice++) {
-      sorteio -= pesosDezenas[disponiveis[indice]];
-      if (sorteio <= 0) break;
-    }
-    escolhidas.push(disponiveis.splice(indice, 1)[0]);
+  if (estrategia === 'frequencia') {
+    return { historico: 1, recente: 0, atraso: 0, pares: 0 };
   }
-  return escolhidas.sort((a, b) => a - b);
+  if (estrategia === 'atraso') {
+    return { historico: 0, recente: 0, atraso: 1, pares: 0 };
+  }
+  return pesosAjustaveis;
 }
 
 function gerar() {
@@ -377,19 +399,11 @@ function gerar() {
     : 1;
   input.value = String(quantidade);
   const estrategia = $('estrategia').value;
-  const pesosDezenas = pesos(estrategia);
-  const jogos = [];
-  const combinacoes = new Set();
-  let tentativas = 0;
-
-  while (jogos.length < quantidade && tentativas < 2000) {
-    tentativas++;
-    const dezenas = sortear(pesosDezenas, 6);
-    const chave = dezenas.join(',');
-    if (combinacoes.has(chave)) continue;
-    combinacoes.add(chave);
-    jogos.push(dezenas);
-  }
+  const jogos = LoteriaEstatisticas.gerarJogos(quantidade, [{
+    chave: 'dezenas',
+    quantidade: 6,
+    estatisticas: estatisticasD
+  }], obterPesos(estrategia)).map(jogo => jogo.dezenas);
 
   jogosAtuais = jogos;
   renderizarResultado(jogos);
@@ -411,6 +425,13 @@ $('paginaTendencias').classList.toggle('hidden', !paginaTendencias);
 
 atualizarEstatisticas();
 if (!paginaTendencias) gerar();
+$('estrategia').addEventListener('change', gerar);
+$('ajustePesos').addEventListener('input', evento => {
+  if (!evento.target.matches('[data-peso]')) return;
+  const input = evento.target;
+  document.querySelector(`[data-valor-peso="${input.dataset.peso}"]`).textContent = `${input.value}%`;
+  gerar();
+});
 $('btnGerar').addEventListener('click', gerar);
 $('qtd').addEventListener('input', () => {
   const input = $('qtd');
